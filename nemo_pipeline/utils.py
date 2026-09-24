@@ -7,9 +7,10 @@ Created By: Ollie Tooth (oliver.tooth@noc.ac.uk)
 """
 
 # -- Import dependencies -- #
-import tomllib
 import importlib
 from pathlib import Path
+
+import tomllib
 
 from nemo_pipeline.validation import AppConfig
 
@@ -49,19 +50,19 @@ def load_diagnostic(
     function_name: str
     ) -> callable:
     """
-    Dynamically load user-defined diagnostic function.
+    Dynamically load user-defined diagnostic callable.
 
     Parameters:
     -----------
     module_name : str
-        Module name of user-defined diagnostic function.
+        Name of module containing user-defined diagnostic callable.
     function_name : str
-        Function name of user-defined diagnostic function.
+        Name of user-defined diagnostic callable.
 
     Returns:
     --------
     callable
-        User-defined diagnostic function.
+        User-defined diagnostic callable.
     """
     # Validate inputs:
     if not isinstance(module_name, str):
@@ -71,8 +72,6 @@ def load_diagnostic(
 
     if not module_name.startswith("nemo_pipeline.diagnostics"):
         raise ValueError(f"module {module_name} must be inside the 'nemo_pipeline.diagnostics' namespace.")
-    if not module_name.endswith(".core") and not module_name.endswith(".usrdef"):
-        raise ValueError("diagnostics must be defined in the 'nemo_pipeline.diagnostics.core' or 'nemo_pipeline.diagnostics.usrdef' modules.")
 
     # Dynamically import diagnostic function:
     try:
