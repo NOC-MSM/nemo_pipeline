@@ -11,20 +11,20 @@ from importlib.metadata import version as _version
 
 from nemo_pipeline import (
     cli,
+    diagnostics,
     input,
     output,
     pipeline,
     submit,
     utils,
     validation,
-    diagnostics
 )
 
 try:
     __version__ = _version("nemo_pipeline")
-except Exception:
+except ImportError:
     # Local copy or not installed with setuptools.
     # Disable minimum version checks on downstream libraries.
     __version__ = "9999.0.0"
 
-__all__ = ("cli", "input", "output", "pipeline", "submit", "utils", "validation", "diagnostics")
+__all__ = ("cli", "diagnostics", "input", "output", "pipeline", "submit", "utils", "validation")

@@ -8,11 +8,14 @@ Created By: Ollie Tooth (oliver.tooth@noc.ac.uk)
 """
 
 # -- Import Dependencies -- #
-import os
 import logging
+import os
 import subprocess
 from pathlib import Path
+
 from nemo_pipeline.utils import load_config
+
+logger = logging.getLogger(__name__)
 
 # -- SLURM Job Submission -- #
 def submit_slurm_pipeline(
@@ -42,9 +45,9 @@ def submit_slurm_pipeline(
 
     job_type = slurm_params['jobs']['job_type']
     if job_type == 'single':
-        logging.info("In Progress: Preparing NEMO Pipeline as a single SLURM job...")
+        logger.info("In Progress: Preparing NEMO Pipeline as a single SLURM job...")
     elif job_type == 'array':
-        logging.info("In Progress: Preparing NEMO Pipeline as SLURM array job...")
+        logger.info("In Progress: Preparing NEMO Pipeline as SLURM array job...")
 
     # -- Create job, logging & output directories -- #
     if 'job_dir' not in slurm_params:
@@ -150,8 +153,8 @@ echo ---- Completed: NEMO Pipeline SLURM Job Task $task_ip ----
 
     # -- Submit job script to SLURM scheduler -- #
     if args['submit']:
-        result = subprocess.run(["sbatch", job_script_path], capture_output=True, text=True)
+        result = subprocess.run(["sbatch", job_script_path], capture_output=True, text=True, check=True)
         print(result.stdout.strip())
-        logging.info(f"Completed: Created & submitted SLURM job script --> {job_script_path}.")
+        logger.info(f"Completed: Created & submitted SLURM job script --> {job_script_path}.")
     else:
-        logging.info(f"Completed: Created SLURM job script without submitting --> {job_script_path}.")
+        logger.info(f"Completed: Created SLURM job script without submitting --> {job_script_path}.")

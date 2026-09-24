@@ -9,10 +9,12 @@ Created By: Ollie Tooth (oliver.tooth@noc.ac.uk)
 # -- Import Dependencies -- #
 import glob
 import logging
+
 import numpy as np
 import xarray as xr
 from nemo_cookbook import NEMODataTree
 
+logger = logging.getLogger(__name__)
 
 # -- Define Utility Functions -- #
 def _create_grid_filepaths(
@@ -55,7 +57,7 @@ def _create_grid_filepaths(
                         if args['input_pattern'] is None:
                             raise ValueError(f"Missing --input_pattern argument to replace {{ip}} in {grid} filepath[{n}].")
                         fpath = fpath.replace('{ip}', args['input_pattern'])
-                        logging.info(f"* Overriding {grid}_filepath[{n}] using input pattern --> {fpath}")
+                        logger.info(f"* Overriding {grid}_filepath[{n}] using input pattern --> {fpath}")
                     filepath[n] = fpath
             else:
                 # Individual filepath per NEMO model grid:
@@ -67,7 +69,7 @@ def _create_grid_filepaths(
                     if args['input_pattern'] is None:
                         raise ValueError(f"Missing --input_pattern argument to replace {{ip}} in {grid} filepath.")
                     filepath = filepath.replace('{ip}', args['input_pattern'])
-                    logging.info(f"* Overriding {grid}_filepath using input pattern --> {filepath}")
+                    logger.info(f"* Overriding {grid}_filepath using input pattern --> {filepath}")
 
         # Add grid filepath:
         grid_filepaths[grid] = filepath
@@ -196,7 +198,7 @@ def open_domain_ds(
 def open_grid_ds(
     filepath: str,
     variables: list[str] | None = None,
-    chunks: dict[str, int] = {}
+    chunks: dict[str, int] | None = None,
     ) -> xr.Dataset:
     """
     Open NEMO model grid dataset from a netCDF file(s).
@@ -221,8 +223,10 @@ def open_grid_ds(
         raise TypeError("filepath must be a string.")
     if not isinstance(variables, list) and variables is not None:
         raise TypeError("variables must be a list of strings or None.")
-    if not isinstance(chunks, dict):
-        raise TypeError("chunks must be a dictionary.")
+    if not isinstance(chunks, dict) and chunks is not None:
+        raise TypeError("chunks must be a dictionary or None.")
+    if chunks is None:
+        chunks = {}
 
     # -- Open NEMO model grid dataset with specified variables -- #
     filepaths = _collect_filepaths(filepath)
@@ -237,7 +241,7 @@ def open_grid_ds(
                 ds_grid = xr.open_dataset(filepaths[0], decode_times=coder, engine="netcdf4", chunks=chunks)
             else:
                 ds_grid = xr.open_dataset(filepaths[0], decode_times=coder, engine="netcdf4", chunks=chunks)[variables]
-        except Exception as e:
+        except (KeyError, OSError, RuntimeError, ValueError) as e:
             raise RuntimeError(f"Failed to open NEMO model grid dataset: {e}")
 
     else:
@@ -261,7 +265,7 @@ def open_grid_ds(
                                             chunks=chunks,
                                             preprocess=lambda ds: ds[variables]
                                             )
-        except Exception as e:
+        except (KeyError, OSError, RuntimeError, ValueError) as e:
             raise RuntimeError(f"Failed to open NEMO model grid dataset: {e}")
 
     return ds_grid
@@ -300,7 +304,7 @@ def open_nemo_datasets(
     else:
         d_nemo = {}
         d_nemo["domain"] = open_domain_ds(domain_filepath)
-        logging.info("--> Completed: Opened NEMO model domain_cfg dataset")
+        logger.info("--> Completed: Opened NEMO model domain_cfg dataset")
 
     # -- Open NEMO model grid datasets -- #
     grid_filepaths = _create_grid_filepaths(config=config, args=args)
@@ -316,7 +320,7 @@ def open_nemo_datasets(
                                         variables=var_names,
                                         chunks=grid_chunks[grid]
                                         )
-            logging.info(f"--> Completed: Opened NEMO model {grid} dataset")
+            logger.info(f"--> Completed: Opened NEMO model {grid} dataset")
 
     return d_nemo
 
@@ -355,14 +359,14 @@ def open_cmorised_datasets(
     else:
         d_nemo = {}
         d_nemo["domain"] = open_domain_ds(filepath=domain_filepath)
-        logging.info("--> Completed: Opened NEMO model domain_cfg dataset")
+        logger.info("--> Completed: Opened NEMO model domain_cfg dataset")
 
     # -- Open NEMO model grid datasets -- #
     grid_filepaths = _create_grid_filepaths(config=config, args=args)
     grid_variables = _create_variable_lists(config=config)
     grid_chunks = _create_chunk_dicts(config=config)
 
-    logging.info("In Progress: Creating NEMO model grid datasets from CMORISED variables.")
+    logger.info("In Progress: Creating NEMO model grid datasets from CMORISED variables.")
     for grid in grid_filepaths:
         grid_suffix = grid[-1].lower()
         filepaths = grid_filepaths[grid]
@@ -378,13 +382,10 @@ def open_cmorised_datasets(
                                                 chunks=grid_chunks[grid]
                                                 )
                 else:
-                    try:
-                        d_nemo[grid][var_names[n]] = open_grid_ds(filepath=fpath,
-                                                                  variables=var_names[n],
-                                                                  chunks=grid_chunks[grid]
-                                                                  ).to_dataarray().squeeze()
-                    except Exception as e:
-                        raise RuntimeError(f"Failed to merge variable {var_names[n]} into NEMO model {grid} dataset: {e}")
+                    d_nemo[grid][var_names[n]] = open_grid_ds(filepath=fpath,
+                                                                variables=var_names[n],
+                                                                chunks=grid_chunks[grid]
+                                                                ).to_dataarray().squeeze()
 
             # Update CMORISED variable names to NEMO standard names:
             if "thkcello" in list(d_nemo[grid].data_vars):
@@ -395,10 +396,10 @@ def open_cmorised_datasets(
                 update_dims["lev"] = f"depth{grid_suffix}"
             try:
                 d_nemo[grid] = d_nemo[grid].rename(update_dims)
-            except Exception as e:
+            except ValueError as e:
                 raise RuntimeError(f"Failed to rename dimensions in NEMO model {grid} dataset: {e}")
 
-            logging.info(f"--> Completed: Created NEMO model {grid} dataset")
+            logger.info(f"--> Completed: Created NEMO model {grid} dataset")
 
     return d_nemo
 
@@ -407,16 +408,23 @@ def create_nemodatatree(
     d_nemo: dict[str, xr.Dataset],
     iperio: bool = False,
     nftype: str | None = None,
-    read_mask: bool = False
+    read_mask: bool = False,
+    linssh: bool = False,
+    vco: str = "1d",
+    vco_ref: bool = False,
+    maskcs: bool = False,
+    nbghost_child: int = 4
     ) -> NEMODataTree:
     """
     Create NEMODataTree object from NEMO model domain & grid datasets.
+
+    Currently only parent NEMO domains are supported.
 
     Parameters:
     -----------
     d_nemo : dict[str, xr.Dataset]
         Dictionary of NEMO model domain & grid datasets.
-    
+
     iperio: bool = False
         Zonal periodicity of the parent domain.
 
@@ -425,12 +433,30 @@ def create_nemodatatree(
         pivot. By default, no north fold lateral boundary condition is applied (None).
 
     read_mask: bool = False
-        If True, read NEMO model land/sea mask from domain files. Default is False, meaning masks are computed from top_level and bottom_level domain variables.
+        If True, read NEMO model land/sea mask from domain files. Default is False, meaning masks are computed from top_level and bottom_level
+        domain variables. Default is False.
 
-    Returns:
-    --------
+    maskcs: bool = False
+        If True, all closed seas are masked using mask_opensea variables from domain files. Default is False.
+
+    linssh: bool = False
+        Linear free-surface approximation. If True, vertical coordinates are time-independent and given by (e3t_0, e3u_0, e3v_0, e3w_0) in domain_cfg.
+        If False, vertical coordinates are time-dependent and must be specified in NEMO model grid datasets. Default is False.
+
+    vco : str = "1d"
+        Vertical reference variables. Options are '1d' to use 1-dimensional vertical reference coordinates or '3d' to use 3-dimensional vertical reference coordinates (deptht, depthu, depthv, depthw, depthf). Default is '1d'.        
+
+    vco_ref: bool = False
+        If True, add reference vertical scale factors and compute reference water column heights from domain files. Default is False.
+
+    nbghost_child : int | None = 4
+        Number of ghost cells to remove from the western/southern boundaries of the (grand)child domains. Default is 4.
+        If None, no ghost cells are removed and the full (grand)child domain is used.
+
+    Returns
+    -------
     NEMODataTree
-        NEMODataTree object containing NEMO model data.
+        Hierarchical DataTree of NEMO model outputs.
     """
     # -- Validate Input -- #
     if not isinstance(d_nemo, dict) & all(isinstance(ds, xr.Dataset) for ds in d_nemo.values()):
@@ -438,10 +464,16 @@ def create_nemodatatree(
 
     # -- Create NEMODataTree -- #
     datasets = {"parent": d_nemo}
-    nemo = NEMODataTree.from_datasets(datasets=datasets,
-                                      iperio=iperio,
-                                      nftype=nftype,
-                                      read_mask=read_mask
-                                      )
+    nemo = NEMODataTree.from_datasets(
+        datasets=datasets,
+        iperio=iperio,
+        nftype=nftype,
+        read_mask=read_mask,
+        linssh=linssh,
+        vco=vco,
+        vco_ref=vco_ref,
+        maskcs=maskcs,
+        nbghost_child=nbghost_child
+        )
 
     return nemo
