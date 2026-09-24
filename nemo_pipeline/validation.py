@@ -127,16 +127,15 @@ class InputConfig(BaseModel):
     nemo_dir : str
     domain_filepath : str
     # NEMODataTree kwargs:
-    iperio : bool
-    nftype : Literal["T", "F"]
-    read_mask : bool
-    linssh : bool
-    vco : str
-    vco_ref : bool
-    maskcs : bool
-    nbghost_child : int
+    iperio : bool = False
+    nftype : Literal["T", "F"] | None = None
+    read_mask : bool = False
+    linssh : bool = False
+    vco : Literal["1d", "3d"] = "1d"
+    vco_ref : bool = False
+    maskcs : bool = False
     # CMORISED variables:
-    cmorised : bool
+    cmorised : bool = False
 
     # Add nested sub-models for each NEMO grid type:
     gridT : InputGridT
