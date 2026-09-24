@@ -70,7 +70,7 @@ class extract_barents_sea_section(NEMODiagnostic):
             )
 
         # Add potential density referenced to the sea surface:
-        ds_bdy['sigma0'] = gsw.density.sigma0(CT=ds_bdy['thetao_con'], SA=ds_bdy['so_abs'])
+        ds_bdy['sigma0'] = gsw.density.sigma0(CT=ds_bdy[self._inputs['thetao_con']], SA=ds_bdy[self._inputs['so_abs']])
         ds_bdy['sigma0'].name = 'sigma0'
 
         # Add volume transport normal to BSea section:
@@ -139,7 +139,7 @@ class extract_gsr_section(NEMODiagnostic):
             )
 
         # Add potential density referenced to the sea surface:
-        ds_bdy['sigma0'] = gsw.density.sigma0(CT=ds_bdy['thetao_con'], SA=ds_bdy['so_abs'])
+        ds_bdy['sigma0'] = gsw.density.sigma0(CT=ds_bdy[self._inputs['thetao_con']], SA=ds_bdy[self._inputs['so_abs']])
         ds_bdy['sigma0'].name = 'sigma0'
 
         # Add volume transport normal to GSR section:
@@ -224,7 +224,7 @@ class extract_osnap_section(NEMODiagnostic):
             )
 
         # Add potential density referenced to the sea surface:
-        ds_bdy['sigma0'] = gsw.density.sigma0(CT=ds_bdy['thetao_con'], SA=ds_bdy['so_abs'])
+        ds_bdy['sigma0'] = gsw.density.sigma0(CT=ds_bdy[self._inputs['thetao_con']], SA=ds_bdy[self._inputs['so_abs']])
         ds_bdy['sigma0'].name = 'sigma0'
 
         # Add volume transport normal to OSNAP section:
@@ -316,12 +316,12 @@ class extract_zonal_section(NEMODiagnostic):
 
         # Add potential density referenced to the sea surface if requested:
         if add_sigma0:
-            ds_bdy['sigma0'] = gsw.density.sigma0(CT=ds_bdy['thetao_con'], SA=ds_bdy['so_abs'])
+            ds_bdy['sigma0'] = gsw.density.sigma0(CT=ds_bdy[self._inputs['thetao_con']], SA=ds_bdy[self._inputs['so_abs']])
             ds_bdy['sigma0'].name = 'sigma0'
 
         # Add volume transport normal to OSNAP section:
         ds_bdy['volume_transport'] = (
-            ds_bdy['velocity'] * ds_bdy['e1b'] * ds_bdy['e3b']
+            ds_bdy[self._inputs['vo']] * ds_bdy['e1b'] * ds_bdy['e3b']
             ).rename('volume_transport')
 
         return ds_bdy
