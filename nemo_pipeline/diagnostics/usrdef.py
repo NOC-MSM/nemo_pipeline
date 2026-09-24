@@ -4,60 +4,44 @@ usrdef.py
 Description: User-defined diagnostic functions for NEMO Pipeline.
 
 Created By: Ollie Tooth (oliver.tooth@noc.ac.uk)
-Date Created: 03/11/2025
+Date Created: 24/09/2026
 """
 
 # -- Import dependencies -- #
-import numpy as np
 import xarray as xr
 from nemo_cookbook import NEMODataTree
 
+from nemo_pipeline.diagnostics.base import InputVariable, NEMODiagnostic
 
-# -- User-defined Diagnostics -- #
-def extract_osnap_section(
-    nemo: NEMODataTree,
-    ) -> xr.Dataset:
+
+# -- User-Defined Diagnostics -- #
+class example_diagnostic(NEMODiagnostic):
     """
-    Extract Overturning in the Subpolar North Atlantic Program
-    (OSNAP) hydrographic section from NEMODataTree.
+    Example user-defined diagnostic template.
 
-    Parameters:
-    -----------
-    nemo : NEMODataTree
-        A hierarchical data tree of NEMO model outputs.
-
-    Returns:
-    --------
-    xr.Dataset
-        Velocity, conservative temperature and absolute salinity data
-        extracted along the OSNAP section.
+    Diagnostic variables include:
+    - variable: description of the variable
     """
-    # Validate inputs:
-    if not isinstance(nemo, NEMODataTree):
-        raise TypeError("nemo must be a NEMODataTree object.")
+    # ====== Diagnostic Properties ====== #
+    # Name of the diagnostic -> added as global attribute `nemo_diagnostic_name` in output dataset.
+    name = "example_diagnostic"
+    # Description of the diagnostic -> added as global attribute `nemo_diagnostic_description` in output dataset.
+    description = "Example user-defined diagnostic template."
+    # Version of the diagnostic -> added as global attribute `nemo_diagnostic_version` in output dataset.
+    version = "0.1.0"
 
-    # Open OSNAP coords from gridded observations dataset:
-    ds_osnap = xr.open_zarr("https://noc-msm-o.s3-ext.jc.rl.ac.uk/ocean-obs/OSNAP/OSNAP_Gridded_TSV_201408_202006_2023")
-    # Define OSNAP section coordinates (adding final land point - UK):
-    lon_osnap = np.concatenate([ds_osnap['LONGITUDE'].values, np.array([-4.0])])
-    lat_osnap = np.concatenate([ds_osnap['LATITUDE'].values, np.array([56.0])])
+    # Input variables required to compute the diagnostic in format:
+    # InputVariable("grid_name", "variable_name", ("dim1", "dim2", ...), aliases=("alias1", "alias2", ...)),
+    input_vars = (
+        InputVariable("gridT", "tos_con", ("time_counter", "k", "j", "i"), aliases=("tos",)),
+    )
+    output_cf_attrs = {
+        "output_variable": {"standard_name": "Example_Output", "long_name": "example output variable", "units": "example units"},
+        }
+    # ====== Diagnostic Definition ====== #
+    def _compute(self, nemo: NEMODataTree, offset: float) -> xr.Dataset:
+        # --- Calculate area-weighted average sea surface temperature --- #
+        nda = nemo[f"gridT/{self._inputs['tos_con']}"].weighted_mean(dims=["i", "j"], skipna=True)
+        ds = xr.Dataset({"tos_con": nda.data})
 
-    # Extract section from parent domain of NEMODataTree:
-    ds_bdy = nemo.extract_section(
-        lon_section=lon_osnap,
-        lat_section=lat_osnap,
-        uv_vars=['uo', 'vo'],
-        vars=['thetao_con', 'so_abs'],
-        dom='.',
-        )
-
-    # Add volume transport normal to OSNAP section:
-    ds_bdy['volume_transport'] = (
-        ds_bdy['velocity'] * ds_bdy['e1b'] * ds_bdy['e3b']
-        ).rename('volume_transport')
-
-    # Add CF attributes:
-    ds_bdy['volume_transport'].attrs['long_name'] = 'volume transport normal to OSNAP section'
-    ds_bdy['volume_transport'].attrs['units'] = 'm3 s-1'
-
-    return ds_bdy
+        return ds
