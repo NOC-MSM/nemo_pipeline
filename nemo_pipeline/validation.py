@@ -8,6 +8,7 @@ Created By: Ollie Tooth (oliver.tooth@noc.ac.uk)
 
 # -- Import dependencies -- #
 from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -125,10 +126,15 @@ class InputConfig(BaseModel):
     # Define NEMO ocean model filepaths used to construct NEMODataTree object:
     nemo_dir : str
     domain_filepath : str
-    # Domain Properties:
+    # NEMODataTree kwargs:
     iperio : bool
     nftype : Literal["T", "F"]
     read_mask : bool
+    linssh : bool
+    vco : str
+    vco_ref : bool
+    maskcs : bool
+    nbghost_child : int
     # CMORISED variables:
     cmorised : bool
 
