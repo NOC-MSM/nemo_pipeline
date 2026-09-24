@@ -79,7 +79,7 @@ def load_diagnostic(
     except ImportError as e:
         raise ImportError(f"Failed to import module '{module_name}': {e}")
     try:
-        func = getattr(module, function_name)
+        func = getattr(module, function_name)()
     except AttributeError as e:
         raise AttributeError(f"Failed to import function '{function_name}' from module '{module_name}': {e}")
 
