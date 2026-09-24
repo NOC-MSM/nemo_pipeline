@@ -57,7 +57,7 @@ def _create_grid_filepaths(
                         if args['input_pattern'] is None:
                             raise ValueError(f"Missing --input_pattern argument to replace {{ip}} in {grid} filepath[{n}].")
                         fpath = fpath.replace('{ip}', args['input_pattern'])
-                        logger.info(f"* Overriding {grid}_filepath[{n}] using input pattern --> {fpath}")
+                        logger.info(f"  ▣ Overriding {grid}_filepath[{n}] using input pattern --> {fpath}")
                     filepath[n] = fpath
             else:
                 # Individual filepath per NEMO model grid:
@@ -69,7 +69,7 @@ def _create_grid_filepaths(
                     if args['input_pattern'] is None:
                         raise ValueError(f"Missing --input_pattern argument to replace {{ip}} in {grid} filepath.")
                     filepath = filepath.replace('{ip}', args['input_pattern'])
-                    logger.info(f"* Overriding {grid}_filepath using input pattern --> {filepath}")
+                    logger.info(f"  ▣ Overriding {grid}_filepath using input pattern --> {filepath}")
 
         # Add grid filepath:
         grid_filepaths[grid] = filepath
@@ -304,7 +304,7 @@ def open_nemo_datasets(
     else:
         d_nemo = {}
         d_nemo["domain"] = open_domain_ds(domain_filepath)
-        logger.info("--> Completed: Opened NEMO model domain_cfg dataset")
+        logger.info("✔ Completed: Opened NEMO model domain_cfg dataset")
 
     # -- Open NEMO model grid datasets -- #
     grid_filepaths = _create_grid_filepaths(config=config, args=args)
@@ -312,6 +312,7 @@ def open_nemo_datasets(
     grid_chunks = _create_chunk_dicts(config=config)
 
     for grid in grid_filepaths:
+        grid_suffix = grid[-1].lower()
         filepath = grid_filepaths[grid]
         var_names = grid_variables[grid]
         if filepath is not None:
@@ -320,7 +321,11 @@ def open_nemo_datasets(
                                         variables=var_names,
                                         chunks=grid_chunks[grid]
                                         )
-            logger.info(f"--> Completed: Opened NEMO model {grid} dataset")
+            # Update CMORISED variable names to NEMO standard names:
+            if "thkcello" in list(d_nemo[grid].data_vars):
+                d_nemo[grid] = d_nemo[grid].rename({"thkcello": f"e3{grid_suffix}"})
+                logger.info(f"! Renamed CMORISED variable 'thkcello' --> 'e3{grid_suffix}' in {grid} dataset")
+            logger.info(f"✔ Completed: Opened NEMO model {grid} dataset")
 
     return d_nemo
 
@@ -359,14 +364,14 @@ def open_cmorised_datasets(
     else:
         d_nemo = {}
         d_nemo["domain"] = open_domain_ds(filepath=domain_filepath)
-        logger.info("--> Completed: Opened NEMO model domain_cfg dataset")
+        logger.info("✔ Completed: Opened NEMO model domain_cfg dataset")
 
     # -- Open NEMO model grid datasets -- #
     grid_filepaths = _create_grid_filepaths(config=config, args=args)
     grid_variables = _create_variable_lists(config=config)
     grid_chunks = _create_chunk_dicts(config=config)
 
-    logger.info("In Progress: Creating NEMO model grid datasets from CMORISED variables.")
+    logger.info("⧗ In Progress: Creating NEMO model grid datasets from CMORISED variables.")
     for grid in grid_filepaths:
         grid_suffix = grid[-1].lower()
         filepaths = grid_filepaths[grid]
@@ -390,16 +395,18 @@ def open_cmorised_datasets(
             # Update CMORISED variable names to NEMO standard names:
             if "thkcello" in list(d_nemo[grid].data_vars):
                 d_nemo[grid] = d_nemo[grid].rename({"thkcello": f"e3{grid_suffix}"})
+                logger.info(f"! Renamed CMORISED variable 'thkcello' --> 'e3{grid_suffix}' in {grid} dataset")
             # Update CMORISED dimensions to NEMO standard names:
             update_dims = {"i": "x", "j": "y", "time": "time_counter"}
             if "lev" in d_nemo[grid].dims:
                 update_dims["lev"] = f"depth{grid_suffix}"
             try:
                 d_nemo[grid] = d_nemo[grid].rename(update_dims)
+                logger.info(f"! Renamed CMORISED dimensions to NEMO standard names in {grid} dataset")
             except ValueError as e:
                 raise RuntimeError(f"Failed to rename dimensions in NEMO model {grid} dataset: {e}")
 
-            logger.info(f"--> Completed: Created NEMO model {grid} dataset")
+            logger.info(f"✔ Completed: Created NEMO model {grid} dataset")
 
     return d_nemo
 
@@ -413,7 +420,6 @@ def create_nemodatatree(
     vco: str = "1d",
     vco_ref: bool = False,
     maskcs: bool = False,
-    nbghost_child: int = 4
     ) -> NEMODataTree:
     """
     Create NEMODataTree object from NEMO model domain & grid datasets.
@@ -449,10 +455,6 @@ def create_nemodatatree(
     vco_ref: bool = False
         If True, add reference vertical scale factors and compute reference water column heights from domain files. Default is False.
 
-    nbghost_child : int | None = 4
-        Number of ghost cells to remove from the western/southern boundaries of the (grand)child domains. Default is 4.
-        If None, no ghost cells are removed and the full (grand)child domain is used.
-
     Returns
     -------
     NEMODataTree
@@ -473,7 +475,6 @@ def create_nemodatatree(
         vco=vco,
         vco_ref=vco_ref,
         maskcs=maskcs,
-        nbghost_child=nbghost_child
         )
 
     return nemo
