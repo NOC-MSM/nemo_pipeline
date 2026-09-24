@@ -7,12 +7,15 @@ Created By: Ollie Tooth (oliver.tooth@noc.ac.uk)
 """
 
 # -- Import dependencies -- #
-import typer
 import logging
-from .__init__ import __version__
-from typing_extensions import Annotated, Optional
-from nemo_pipeline.submit import submit_slurm_pipeline
+from typing import Annotated
+
+import typer
+
 from nemo_pipeline.pipeline import describe_nemo_pipeline, run_nemo_pipeline
+from nemo_pipeline.submit import submit_slurm_pipeline
+
+from .__init__ import __version__
 
 app = typer.Typer()
 logger = logging.getLogger(__name__)
@@ -28,7 +31,7 @@ def create_header() -> None:
          NEMO Pipeline      
    ⦿──⦿──⦿──⦿──⦿──⦿──⦿──⦿──⦿ 
 
-        version: {__version__}
+     version: {__version__}
 
 """,
         extra={"simple": True},
@@ -51,7 +54,7 @@ def init_logging(
         raise TypeError("log_filepath must be a string.")
 
     logging.basicConfig(
-        format="⦿──⦿  NEMO Pipeline  ⦿──⦿  | %(levelname)10s | %(asctime)s | %(message)s",
+        format="⦿──⦿  NEMO Pipeline  ⦿──⦿  | %(asctime)s | %(message)s",
         level=logging.INFO,
         datefmt="%Y-%m-%d %H:%M:%S",
         handlers=[
@@ -66,11 +69,11 @@ def init_logging(
 def describe(
     config: Annotated[str, typer.Argument(help="Path to NEMO Pipeline config .toml file")],
     log: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(help="Path to write NEMO Pipeline log file", rich_help_panel="Options")
     ] = "nemo_pipeline.log",
     input_pattern: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(help="Pattern used to substitute {ip} in NEMO grid filepaths in config .toml file.", rich_help_panel="Options"),
     ] = None,
 ) -> None:
@@ -88,18 +91,18 @@ def describe(
         "input_pattern": input_pattern,
     }
     describe_nemo_pipeline(args=args)
-    logging.info("✔ NEMO Pipeline Completed ✔")
+    logger.info("✔ NEMO Pipeline Completed ✔")
 
 
 @app.command()
 def run(
     config: Annotated[str, typer.Argument(help="Path to NEMO Pipeline config .toml file")],
     log: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(help="Path to write NEMO Pipeline log file", rich_help_panel="Options")
     ] = "nemo_pipeline.log",
     input_pattern: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(help="Pattern used to substitute {ip} in NEMO grid filepaths in config .toml file.", rich_help_panel="Options"),
     ] = None,
 ) -> None:
@@ -117,26 +120,26 @@ def run(
         "input_pattern": input_pattern,
     }
     run_nemo_pipeline(args=args)
-    logging.info("✔ NEMO Pipeline Completed ✔")
+    logger.info("✔ NEMO Pipeline Completed ✔")
 
 
 @app.command()
 def submit(
     config: Annotated[str, typer.Argument(help="Path to NEMO Pipeline config .toml file")],
     log: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(help="Path to write NEMO Pipeline log file", rich_help_panel="Options")
     ] = "nemo_pipeline.log",
     submit: Annotated[
-        Optional[bool],
+        bool | None,
         typer.Option(help="Submit the job to the SLURM scheduler.", rich_help_panel="Options"),
     ] = True,
     depends_on: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(help="Defer the start of this NEMO Pipeline job until the specified SLURM job ID has completed successfully.", rich_help_panel="Options"),
     ] = None,
     input_pattern: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(help="Pattern used to substitute {ip} in NEMO grid filepaths in config .toml file. Only applicable to single SLURM jobs.", rich_help_panel="Options"),
     ] = None,
 ) -> None:
@@ -159,9 +162,9 @@ def submit(
     submit_slurm_pipeline(args=args)
 
     if submit:
-        logging.info("✔ NEMO Pipeline Submitted ✔")
+        logger.info("✔ NEMO Pipeline Submitted ✔")
     else:
-        logging.info("✔ NEMO Pipeline Completed ✔")
+        logger.info("✔ NEMO Pipeline Completed ✔")
 
 
 if __name__ == "__main__":
