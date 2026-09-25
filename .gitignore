@@ -13,9 +13,12 @@ __pycache__/
 # Development files:
 dev/
 
-# Example outputs:
+# Examples directory:
 examples/outputs/
 examples/NOC-NPD/*/outputs/
+
+# Work directory
+work/
 
 # Distribution / packaging
 .Python
