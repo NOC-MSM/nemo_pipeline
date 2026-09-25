@@ -7,6 +7,8 @@ Created By: Ollie Tooth (oliver.tooth@noc.ac.uk)
 """
 
 # -- Import Dependencies -- #
+from pathlib import Path
+
 import cftime
 import dask
 import numpy as np
@@ -124,6 +126,9 @@ def save_nemo_diagnostics(
         raise ValueError("file_format must be either 'netcdf' or 'zarr'.")
     if date_format not in ["Y", "M", "D"]:
         raise ValueError("date_format must be 'Y', 'M' or 'D'.")
+
+    # Ensure output directory exists:
+    Path(output_dir).mkdir(parents=True, exist_ok=True)
 
     # Define output filepath:
     output_filepath = _get_output_filename(
