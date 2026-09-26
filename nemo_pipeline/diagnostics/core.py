@@ -325,3 +325,182 @@ class extract_zonal_section(NEMODiagnostic):
             ).rename('volume_transport')
 
         return ds_bdy
+
+
+class compute_valna_diagnostics(NEMODiagnostic):
+    """
+    Compute UKMO MARINE_VAL VALNA (North Atlantic Ocean) validation diagnostics.
+
+    Diagnostic variables include:
+    - Gulf Stream separation latitude (degrees North)
+    - NAC latitude (degrees North)
+    - Labrador Sea Sea Surface Salinity (g kg-1)
+    - Labrador Sea Mixed Layer Depth (m)
+    - North Atlantic Subpolar Gyre Strength (Sv)
+    - North Atlantic Subpolar Gyre Heat Content (J)
+    """
+    # ====== Diagnostic Properties ====== #
+    name = "compute_valna_diagnostics"
+    description = "Compute UKMO MARINE_VAL VALNA (North Atlantic Ocean) validation diagnostics."
+    version = "0.1.0"
+    input_vars = (
+        InputVariable("gridT", "tos_con", ("time_counter", "j", "i"), aliases=("tos",)),
+        InputVariable("gridT", "sos_abs", ("time_counter", "j", "i"), aliases=("sos",)),
+        InputVariable("gridT", "somxzint1", ("time_counter", "j", "i"), aliases=("somxl010",)),
+        InputVariable("gridT", "thetao_con", ("time_counter", "k", "j", "i"), aliases=("votemper",)),
+        InputVariable("gridT", "e3t", ("time_counter", "k", "j", "i")),
+        InputVariable("gridV", "vo", ("time_counter", "k", "j", "i"), aliases=("vomecrty",)),
+        InputVariable("gridV", "e3v", ("time_counter", "k", "j", "i")),
+    )
+    output_cf_attrs = {
+        "gs_latitude": {"long_name": "Gulf Stream separation latitude (15°C isotherm)", "units": "degrees North"},
+        "nac_latitude": {"long_name": "North Atlantic Current latitude (10°C isotherm)", "units": "degrees North"},
+        "labsea_sss": {"long_name": "Labrador Sea Sea Surface Salinity", "units": "g kg-1"},
+        "labsea_mld": {"long_name": "Labrador Sea Mixed Layer Depth", "units": "m"},
+        "nwf_sst": {"long_name": "Newfoundland Sea Sea Surface Temperature", "units": "°C"},
+        "na_spg_strength": {"long_name": "North Atlantic Subpolar Gyre Strength", "units": "Sv"},
+        "na_spg_ohc": {"long_name": "North Atlantic Subpolar Gyre Heat Content", "units": "J"},
+        "psi_moc_rapid": {"long_name": "RAPID 26.5N Meridional Overturning Circulation Streamfunction", "units": "Sv"},
+        "moc_rapid": {"long_name": "RAPID 26.5N Maximum Meridional Overturning Circulation", "units": "Sv"},
+        "oht_rapid": {"long_name": "RAPID 26.5N Meridional Ocean Heat Transport", "units": "PW"},
+        }
+    # ====== Diagnostic Definition ====== #
+    def _compute(
+        self,
+        nemo: NEMODataTree,
+        rho0: float = 1020,
+        c_p: float = 4000,
+        ) -> xr.Dataset:
+        # ==== Define Output Dataset ==== #
+        ds_out = xr.Dataset()
+
+        # ==== Gulf Stream Separation Latitude ==== #
+        # Add geographical indexing to T-points:
+        nemo_geo = nemo.add_geoindex(grid="gridT")
+
+        # Identify k-index corresponding to 200m:
+        k_200m = (nemo_geo["gridT/deptht"] <= 200).argmin(dim="k")
+        # Identify i-index corresponding to -72degE:
+        i_GS = nemo_geo["gridT"].dataset.sel(glamt=-72, gphit=0, method="nearest")["i"].values
+
+        # Identify j-index corresponding to the minimum latitude limit:
+        j_min = nemo_geo["gridT"].dataset.sel(glamt=-72, gphit=0, method="nearest")["j"].values
+        # Identify j-index corresponding to 15degC at 200m depth and i-index i_GS:
+        j_15C = (
+            abs(nemo_geo[f"gridT/{self._inputs["thetao_con"]}"].sel(k=k_200m+1, i=i_GS, j=slice(j_min, None)).data - 15)
+            ).argmin(dim="j")
+
+        # Latitude corresponding to the Gulf Stream separation (15degC isotherm at -72degE & 200m depth) [degN]:
+        ds_out["gs_latitude"] = nemo_geo["gridT/gphit"].sel(j=j_min + j_15C, i=i_GS)
+        ds_out["gs_latitude"].name = "gs_latitude"
+
+        # ==== North Atlantic Current Latitude ==== #
+        # Identify k-index corresponding to 50m:
+        k_50m = (nemo_geo["gridT/deptht"] <= 50).argmin(dim="k")
+
+        # Identify i-index corresponding to -41degE:
+        i_NAC = nemo_geo["gridT"].dataset.sel(glamt=-41, gphit=0, method="nearest")["i"].values
+
+        # Identify j-index corresponding to the minimum latitude limit:
+        j_min = nemo_geo["gridT"].dataset.sel(glamt=-41, gphit=0, method="nearest")["j"].values
+
+        # Identify j-index corresponding to 10degC at 50m depth and i-index i_NAC:
+        j_10C = (
+            abs(nemo_geo[f"gridT/{self._inputs["thetao_con"]}"].sel(k=k_50m+1, i=i_NAC, j=slice(j_min, None)).data - 10)
+            ).argmin(dim="j")
+
+        # Latitude corresponding to the North Atlantic Current separation (10degC isotherm at -41degE & 50m depth) [degN]:
+        ds_out["nac_latitude"] = nemo_geo["gridT/gphit"].sel(j=j_min + j_10C, i=i_NAC)
+        ds_out["nac_latitude"].name = "nac_latitude"
+
+        # ==== Labrador Sea Sea Surface Salinity ==== #
+        # Define bounding box for the Labrador Sea:
+        bbox_LSea = (-60.0, -50.0, 55.0, 62.0)
+
+        # Compute area-weighted mean of sea surface salinity [g kg-1]:
+        ds_out["labsea_sss"] = (
+            nemo[f"gridT/{self._inputs["sos_abs"]}"]
+            .clip(bbox=bbox_LSea)
+            .weighted_mean(dims=["i", "j"])
+        ).data
+        ds_out["labsea_sss"].name = "labsea_sss"
+
+        # === Labrador Sea March Mixed Layer Depth === #
+        # Compute area-weighted mean of mixed layer depth for March [m]:
+        ds_out["labsea_mld"] = (
+            nemo[f"gridT/{self._inputs["somxzint1"]}"]
+            .clip(bbox=bbox_LSea)
+            .weighted_mean(dims=["i", "j"])
+            ).data
+        ds_out["labsea_mld"].name = "labsea_mld"
+
+        # === Newfoundland Sea Sea Surface Temperature === #
+        # Define bounding box for off the Newfoundland coastline:
+        bbox_nwf = (-43.0, -37.0, 45.0, 50.0)
+
+        # Compute area-weighted mean of sea surface temperature for the Newfoundland Sea [degC]:
+        ds_out["nwf_sst"] = (
+            nemo[f"gridT/{self._inputs["tos_con"]}"]
+            .clip(bbox=bbox_nwf)
+            .weighted_mean(dims=["i", "j"])
+        ).data
+        ds_out["nwf_sst"].name = "nwf_sst"
+
+        # === North Atlantic Subpolar Gyre Strength === #
+        # Define bounding box for the North Atlantic Subpolar Gyre:
+        bbox_SPG = (-60.0, -20.0, 48.0, 72.0)  # (W, E, S, N)
+
+        # Compute global barotropic stream function [m3 s-1]:
+        bsf_global = nemo[f"gridV/{self._inputs["vo"]}"].integral(dims=["i", "k"], cum_dims=["i"], dir="+1")
+
+        # Compute Subpolar Gyre Strength as the minimum of the clipped global barotropic stream function [Sv]:
+        ds_out["na_spg_strength"] = - (1E-6 * bsf_global.clip(bbox=bbox_SPG).min(dim=["i", "j"])).data
+        ds_out["na_spg_strength"].name = "na_spg_strength"
+
+        # === North Atlantic Subpolar Gyre Heat Content === #
+        # Compute North Atlantic Subpolar Gyre Heat Content [J]:
+        ds_out["na_spg_ohc"] = (
+            rho0 * c_p * nemo[f"gridT/{self._inputs["thetao_con"]}"].clip(bbox=bbox_SPG).integral(dims=["i", "j", "k"])
+            ).data
+        ds_out["na_spg_ohc"].name = "na_spg_ohc"
+
+        # === RAPID 26.5N AMOC & OHT === #
+        # Extract the RAPID-MOCHA array from the NEMO model data:
+        ds_rapid = nemo.extract_zonal_section(lat=26.5,
+                                              lon_min=-82.0,
+                                              lon_max=-10.0,
+                                              u_vars=None,
+                                              scalar_vars=[self._inputs['thetao_con']],
+                                              dom='.'
+                                              )
+
+        # Define grid cell face area variables (m2):
+        ds_rapid["area"] = ds_rapid["e3b"] * ds_rapid["e1b"]
+        # Calculate volume transport = seawater velocity x grid cell face area [m3/s]:
+        ds_rapid["vto"] = ds_rapid[self._inputs["vo"]] * ds_rapid["area"]
+
+        # Calculate compensation volume transport = - net volume transport across the RAPID-MOCHA array [m3/s]:
+        ds_rapid["vto_comp"] = -ds_rapid["vto"].sum(dim=["k", "bdy"])
+        # Calculate uniform compensation velocity = - net volume transport / total grid cell face area [m/s]:
+        ds_rapid["vo_comp"] = ds_rapid["bmask"] * (ds_rapid["vto_comp"] / ds_rapid["area"].sum(dim=["k", "bdy"]))
+
+        # Calculate adjusted seawater velocity [m/s]:
+        ds_rapid["vo_adj"] = ds_rapid[self._inputs["vo"]] + ds_rapid["vo_comp"]
+        # Calculate adjusted volume transport [m3/s]:
+        ds_rapid["vto_adj"] = ds_rapid["vo_adj"] * ds_rapid["area"]
+
+        # Calculate RAPID AMOC streamfunction [Sv]:
+        ds_out["psi_moc_rapid"] = 1E-6 * ds_rapid["vto_adj"].sum(dim=["bdy"]).cumsum(dim="k")
+        ds_out["psi_moc_rapid"].name = "psi_moc_rapid"
+
+        # Calculate RAPID AMOC strength [Sv]:
+        ds_out["moc_rapid"] = ds_out["psi_moc_rapid"].max(dim="k")
+        ds_out["moc_rapid"].name = "moc_rapid"
+
+        # Calculate RAPID meridional heat transport [PW]:
+        ds_out["oht_rapid"] = (
+            1E-15 * rho0 * c_p * (ds_rapid[self._inputs["thetao_con"]] * ds_rapid["vto_adj"]).sum(dim=["k", "bdy"])
+            )
+        ds_out["oht_rapid"].name = "oht_rapid"
+
+        return ds_out
