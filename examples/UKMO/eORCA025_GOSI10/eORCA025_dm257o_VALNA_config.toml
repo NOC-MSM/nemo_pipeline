@@ -1,0 +1,83 @@
+# ================================================================================ #
+# eORCA025_dm257o_VALNA_config.toml
+#
+# Description: PROMOTE eORCA025_dm257o configuration for NEMO pipeline
+# -> UKMO VALNA validation diagnostics.
+# ================================================================================ #
+
+[slurm]
+# Define directories for SLURM job scripts and logs:
+job_dir = "/home/users/o_tooth/NOC/PROMOTE/nemo_pipeline/work/eORCA025_dm257o/outputs/valna/jobs"
+log_dir = "/home/users/o_tooth/NOC/PROMOTE/nemo_pipeline/work/eORCA025_dm257o/outputs/valna/logs"
+log_prefix = "eORCA025_dm257o_valna"
+
+[slurm.sbatch]
+# SLURM batch job submission parameters:
+job_name = "nemo_pipeline"
+time = "00:30:00"
+partition = "standard"
+ntasks = 1
+mem = "32G"
+kwargs = { account = "nemo", qos = "standard" }
+
+[slurm.jobs]
+# Define Python virtual environment activation command:
+venv_cmd = "source ~/miniforge3/bin/activate; conda activate env_nemo"
+# Define SLURM job type ("array" or "single"):
+job_type = "array"
+
+# Define the initial, final and step input patterns for batch job submission:
+ip_start = 1958
+ip_end = 2020
+ip_step = 1
+# Define maximum number of concurrent SLURM jobs:
+max_concurrent_jobs = 15
+# Kill the jobarray in the event of any job failure:
+kill_on_fail = true
+
+[inputs]
+# Define NEMO ocean model filepaths used to construct NEMODataTree object:
+nemo_dir = "/gws/ssde/j25a/nemo/vol3/atb299/PROMOTE/u-dm257"
+domain_filepath = "/gws/ssde/j25a/nemo/vol3/atb299/PROMOTE/u-dm257/domain_mesh_mask.nc"
+# Create NEMO model grid datasets from CMORISED variables:
+cmorised = false
+# Domain Properties:
+iperio = true
+nftype = "T"
+read_mask = true
+
+[inputs.gridT]
+# -- NEMO T-grid (scalar) variables -- #
+filepath = "${nemo_dir}/nemo_dm257o_1m_{ip}*_grid-T.nc"
+vars = [ "tos_con", "sos_abs", "somxzint1", "thetao_con", "thkcello" ]
+
+[inputs.gridU]
+# -- NEMO U-grid (zonal vector) variables -- #
+
+[inputs.gridV]
+# -- NEMO V-grid (meridional vector) variables -- #
+filepath = "${nemo_dir}/nemo_dm257o_1m_{ip}*_grid-V.nc"
+vars = [ "vo", "thkcello" ]
+
+[inputs.gridW]
+# -- NEMO W-grid (vertical vector) variables -- #
+
+[inputs.gridF]
+# -- NEMO F-grid (vorticity vector) variables -- #
+
+[inputs.icemod]
+# -- NEMO icemod (sea-ice) variables -- #
+
+[diagnostics]
+# Define diagnostics to be computed using NEMODataTree:
+diagnostic = { module = "nemo_pipeline.diagnostics.core", function = "compute_valna_diagnostics" }
+kwargs = { }
+
+[outputs]
+# Define NEMO ocean model pipeline output file:
+output_dir = "/gws/ssde/j25a/nemo/vol3/otooth/PROMOTE/eORCA025_dm257o/diagnostics/VALNA"
+output_name = "eORCA025_dm257o_VALNA"
+date_format = "M"
+format = "netcdf"
+# Define output dataset chunking:
+chunks = { time_counter = 1, k = 75 }
