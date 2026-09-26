@@ -41,7 +41,8 @@ class NEMODiagnostic(ABC):
         self,
         nemo: NEMODataTree,
         *,
-        apply_cf_metadata: bool = False,
+        add_cf_attrs: bool = True,
+        keep_attrs: bool = False,
         **kwargs,
     ) -> xr.Dataset:
         """
@@ -51,8 +52,12 @@ class NEMODiagnostic(ABC):
         ----------
         nemo : NEMODataTree
             NEMODataTree containing required input variables.
-        apply_cf_metadata : bool, optional
-            Whether to apply CF metadata to the output dataset. Default is False.
+        add_cf_attrs : bool, optional
+            Whether to add CF attributes to variables in the output dataset.
+            Default is True.
+        keep_attrs : bool, optional
+            Whether to retain existing variable attributes.
+            Default is False.
         **kwargs
             Additional keyword arguments passed to the _compute method.
 
@@ -73,14 +78,17 @@ class NEMODiagnostic(ABC):
             raise TypeError("_compute() must return an xarray.Dataset.")
 
         # -- Apply Variable CF Metadata if Requested -- #
-        if apply_cf_metadata:
-            self._apply_variable_attrs(ds_out)
+        if add_cf_attrs:
+            self._add_variable_attrs(
+                keep_attrs=keep_attrs,
+                ds_out=ds_out
+                )
 
         # -- Apply Global CF Metadata if Requested -- #
-        self._apply_global_attrs(
+        self._add_global_attrs(
             ds_out=ds_out,
             runtime_kwargs=kwargs,
-            apply_cf_metadata=apply_cf_metadata,
+            add_cf_attrs=add_cf_attrs,
         )
 
         return ds_out
@@ -184,12 +192,18 @@ class NEMODiagnostic(ABC):
                         f"{actual_dims}, expected: {var.dims}."
                     )
 
-    def _apply_variable_attrs(self, ds_out: xr.Dataset) -> None:
+    def _add_variable_attrs(
+        self,
+        keep_attrs: bool,
+        ds_out: xr.Dataset
+        ) -> None:
         """
-        Apply variable CF metadata attributes to the output dataset.
+        Add variable CF metadata attributes to the output dataset.
 
         Parameters
         ----------
+        keep_attrs : bool
+            Whether to retain the existing variable attributes in the output dataset.
         ds_out : xr.Dataset
             Output dataset containing diagnostic variables.
         """
@@ -200,16 +214,19 @@ class NEMODiagnostic(ABC):
                     f"CF metadata declared for missing output variable: '{var_name}'."
                 )
             else:
+                if not keep_attrs:
+                    # Remove existing attributes:
+                    ds_out[var_name].attrs.clear()
                 ds_out[var_name].attrs.update(attrs)
 
-    def _apply_global_attrs(
+    def _add_global_attrs(
         self,
         ds_out: xr.Dataset,
         runtime_kwargs: Mapping[str, object],
-        apply_cf_metadata: bool,
+        add_cf_attrs: bool,
     ) -> None:
         """
-        Apply global CF metadata attributes to the output dataset.
+        Add global CF metadata attributes to the output dataset.
 
         Parameters
         ----------
@@ -217,8 +234,10 @@ class NEMODiagnostic(ABC):
             Output dataset containing diagnostic variables.
         runtime_kwargs : Mapping[str, object]
             Runtime keyword arguments used for the diagnostic.
-        apply_cf_metadata : bool
-            Whether to apply CF metadata attributes.
+        add_cf_attrs : bool
+            Whether to add CF metadata attributes to the output variables.
+        keep_attrs : bool
+            Whether to retain the existing variable attributes..
         """
         # -- Apply Global Attributes --#
         if self.name is not None:
@@ -232,7 +251,7 @@ class NEMODiagnostic(ABC):
             runtime_kwargs,
             sort_keys=True,
         )
-        ds_out.attrs["nemo_diagnostic_apply_cf_metadata"] = str(apply_cf_metadata)
+        ds_out.attrs["nemo_diagnostic_add_cf_attrs"] = str(add_cf_attrs)
         ds_out.attrs["nemo_diagnostic_input_names"] = json.dumps(
             getattr(self, "_inputs", {}),
             sort_keys=True,
