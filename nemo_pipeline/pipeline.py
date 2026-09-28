@@ -66,6 +66,7 @@ def run_nemo_pipeline(
                                vco=config['inputs']['vco'],
                                vco_ref=config['inputs']['vco_ref'],
                                maskcs=config['inputs']['maskcs'],
+                               keep_dom_vars=config['inputs']['keep_dom_vars'],
                                )
     logger.info("✔ Completed: Constructed NEMODataTree from NEMO datasets")
 

@@ -134,6 +134,7 @@ class InputConfig(BaseModel):
     vco : Literal["1d", "3d"] = "1d"
     vco_ref : bool = False
     maskcs : bool = False
+    keep_dom_vars : list[str] | None = None
     # CMORISED variables:
     cmorised : bool = False
 
