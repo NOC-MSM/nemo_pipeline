@@ -344,6 +344,7 @@ class compute_valna_diagnostics(NEMODiagnostic):
     description = "Compute UKMO MARINE_VAL VALNA (North Atlantic Ocean) validation diagnostics."
     version = "0.1.0"
     input_vars = (
+        InputVariable("gridT", "bathymetry", ("j", "i"), aliases=("bathy_metry",)),
         InputVariable("gridT", "tos_con", ("time_counter", "j", "i"), aliases=("tos",)),
         InputVariable("gridT", "sos_abs", ("time_counter", "j", "i"), aliases=("sos",)),
         InputVariable("gridT", "somxzint1", ("time_counter", "j", "i"), aliases=("somxl010",)),
@@ -426,10 +427,14 @@ class compute_valna_diagnostics(NEMODiagnostic):
         ds_out["labsea_sss"].name = "labsea_sss"
 
         # === Labrador Sea March Mixed Layer Depth === #
+        # Define bathymetry mask for the Labrador Sea interior (T-points):
+        mask_LSea_gridT = nemo[f"gridT/{self._inputs["bathymetry"]}"].clip(bbox=bbox_LSea) >= 1000
+
         # Compute area-weighted mean of mixed layer depth for March [m]:
         ds_out["labsea_mld"] = (
             nemo[f"gridT/{self._inputs["somxzint1"]}"]
             .clip(bbox=bbox_LSea)
+            .apply_mask(mask=mask_LSea_gridT.data)
             .weighted_mean(dims=["i", "j"])
             ).data
         ds_out["labsea_mld"].name = "labsea_mld"
@@ -450,18 +455,32 @@ class compute_valna_diagnostics(NEMODiagnostic):
         # Define bounding box for the North Atlantic Subpolar Gyre:
         bbox_SPG = (-60.0, -20.0, 48.0, 72.0)  # (W, E, S, N)
 
+        # Define bathymetry mask for the North Atlantic Subpolar Gyre interior (V-points):
+        mask_SPG_gridV = nemo[f"gridT/{self._inputs["bathymetry"]}"].interp_to(to="V").clip(bbox=bbox_SPG) >= 1000
+
         # Compute global barotropic stream function [m3 s-1]:
         bsf_global = nemo[f"gridV/{self._inputs["vo"]}"].integral(dims=["i", "k"], cum_dims=["i"], dir="+1")
 
         # Compute Subpolar Gyre Strength as the minimum of the clipped global barotropic stream function [Sv]:
-        ds_out["na_spg_strength"] = - (1E-6 * bsf_global.clip(bbox=bbox_SPG).min(dim=["i", "j"])).data
+        ds_out["na_spg_strength"] = - (1E-6 * (
+            bsf_global
+            .clip(bbox=bbox_SPG)
+            .apply_mask(mask=mask_SPG_gridV.data)
+            .min(dim=["i", "j"])
+            )).data
         ds_out["na_spg_strength"].name = "na_spg_strength"
 
         # === North Atlantic Subpolar Gyre Heat Content === #
+        # Define bathymetry mask for the North Atlantic Subpolar Gyre interior (T-points):
+        mask_SPG_gridT = nemo[f"gridT/{self._inputs["bathymetry"]}"].clip(bbox=bbox_SPG) >= 1000
+
         # Compute North Atlantic Subpolar Gyre Heat Content [J]:
-        ds_out["na_spg_ohc"] = (
-            rho0 * c_p * nemo[f"gridT/{self._inputs["thetao_con"]}"].clip(bbox=bbox_SPG).integral(dims=["i", "j", "k"])
-            ).data
+        ds_out["na_spg_ohc"] = (rho0 * c_p * (
+            nemo[f"gridT/{self._inputs["thetao_con"]}"]
+            .clip(bbox=bbox_SPG)
+            .apply_mask(mask=mask_SPG_gridT.data)
+            .integral(dims=["i", "j", "k"])
+            )).data
         ds_out["na_spg_ohc"].name = "na_spg_ohc"
 
         # === RAPID 26.5N AMOC & OHT === #
