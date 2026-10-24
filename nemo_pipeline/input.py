@@ -419,6 +419,7 @@ def create_nemodatatree(
     linssh: bool = False,
     vco: str = "1d",
     vco_ref: bool = False,
+    keep_dom_vars: list[str] | None = None,
     maskcs: bool = False,
     ) -> NEMODataTree:
     """
@@ -442,9 +443,6 @@ def create_nemodatatree(
         If True, read NEMO model land/sea mask from domain files. Default is False, meaning masks are computed from top_level and bottom_level
         domain variables. Default is False.
 
-    maskcs: bool = False
-        If True, all closed seas are masked using mask_opensea variables from domain files. Default is False.
-
     linssh: bool = False
         Linear free-surface approximation. If True, vertical coordinates are time-independent and given by (e3t_0, e3u_0, e3v_0, e3w_0) in domain_cfg.
         If False, vertical coordinates are time-dependent and must be specified in NEMO model grid datasets. Default is False.
@@ -454,6 +452,12 @@ def create_nemodatatree(
 
     vco_ref: bool = False
         If True, add reference vertical scale factors and compute reference water column heights from domain files. Default is False.
+
+    keep_dom_vars: list[str] | None = None
+        List of additional domain variables to include in the NEMODataTree. Default is None, meaning no additional domain variables are retained.
+
+    maskcs: bool = False
+        If True, all closed seas are masked using mask_opensea variables from domain files. Default is False.
 
     Returns
     -------
@@ -474,6 +478,7 @@ def create_nemodatatree(
         linssh=linssh,
         vco=vco,
         vco_ref=vco_ref,
+        keep_dom_vars=keep_dom_vars,
         maskcs=maskcs,
         )
 
