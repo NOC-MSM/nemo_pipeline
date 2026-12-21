@@ -1,58 +1,91 @@
 [workspace]
 authors = ["Oliver Tooth <oliver.tooth@noc.ac.uk>"]
-preview = ["pixi-build"]
 channels = ["conda-forge"]
-platforms = ["win-64", "linux-64", "osx-arm64"]
+platforms = ["linux-64", "osx-arm64", "win-64"]
+preview = ["pixi-build"]
+requires-pixi = ">=0.81"
 
 [package]
 name = "nemo_pipeline"
-version = "0.1.0"
+version = "9999.0.0"
 
 [package.build]
 backend = { name = "pixi-build-python", version = ">=0.4.4" }
 
+[package.build-dependencies]
+git = "*"
+
 [package.host-dependencies]
-setuptools = "*"
-setuptools_scm = "*"
+setuptools = ">=77.0.3"
+setuptools-scm = ">=8"
 
 [package.run-dependencies]
-python = "*"
+python = ">=3.11"
+cftime = "*"
+dask-core = ">=2025.7.0"
+gsw = ">=3.6.19"
+netcdf4 = ">=1.7.0"
+numpy = ">=2.3"
+pydantic = ">=2"
 typer = "*"
-pydantic = "*"
-dask = "*"
-gsw = "*"
-netcdf4 = "*"
-numpy = "*"
-xarray = "*"
-zarr = "*"
-git = "*"  # needed for dynamic versioning
+xarray = ">=2025.7.1"
+zarr = ">=3.0.7"
 
 [dependencies]
 nemo_pipeline = { path = "." }
-python = "3.13.*"
+aiohttp = ">=3.11.18"
+cartopy = "*"
+flox = ">=0.10.6"
+fsspec = ">=2025.3.2"
+icechunk = "*"
+matplotlib-base = "*"
+numba = ">=0.62"
+numbagg = ">=0.8"
+pooch = "*"
+requests = ">=2.32.3"
+scikit-image = ">=0.25.2"
+scikit-learn = ">=1.7.1"
+xoak = ">=0.2.0"
 
 [pypi-dependencies]
 nemo-cookbook = ">=2026.12.0"
 
-[feature.test.pypi-dependencies]
-pytest = "*"
+[feature.py311.dependencies]
+python = "3.11.*"
+
+[feature.py312.dependencies]
+python = "3.12.*"
+
+[feature.py313.dependencies]
+python = "3.13.*"
+
+[feature.test.dependencies]
+pytest = ">=8"
 pytest-mock = "*"
+ruff = "*"
 
 [feature.test.tasks]
-test = { cmd = "pytest --maxfail=1 --disable-warnings --tb=short", description = "Run NEMO Pipeline unit tests using pytest." }
+test = { cmd = "pytest -m 'not data'", description = "Run NEMO Pipeline unit tests that need no example data." }
+test-data = { cmd = "pytest -m data", description = "Run NEMO Pipeline tests that need NEMO Cookbook example data." }
+lint = { cmd = "ruff check nemo_pipeline tests", description = "Lint NEMO Pipeline with ruff." }
 
 [feature.dev.dependencies]
 ipykernel = ">=7.2.0,<8"
 notebook = "*"
 line_profiler = ">=5.0.2,<6"
-ruff = "*"
 
-[feature.release.pypi-dependencies]
-build = "*"
+[feature.release.dependencies]
+python-build = "*"
 twine = "*"
 
+[feature.release.tasks]
+build = { cmd = "python -m build", description = "Build NEMO Pipeline sdist and wheel into dist/." }
+check = { cmd = "twine check dist/*", depends-on = ["build"], description = "Check NEMO Pipeline package metadata." }
+
 [environments]
-default = { solve-group = "default" }
-test = { features = ["test"], solve-group = "default" }
-dev = { features = ["dev"], solve-group = "default" }
-release = { features = ["release"], solve-group = "default" }
+default = { features = ["py313"], solve-group = "py313" }
+dev = { features = ["py313", "test", "dev"], solve-group = "py313" }
+test = { features = ["py313", "test"], solve-group = "py313" }
+test-py311 = { features = ["py311", "test"], solve-group = "py311" }
+test-py312 = { features = ["py312", "test"], solve-group = "py312" }
+release = { features = ["py313", "release"], solve-group = "py313" }
