@@ -12,10 +12,9 @@ from typing import Annotated
 
 import typer
 
+from nemo_pipeline import __version__
 from nemo_pipeline.pipeline import describe_nemo_pipeline, run_nemo_pipeline
 from nemo_pipeline.submit import submit_slurm_pipeline
-
-from .__init__ import __version__
 
 app = typer.Typer()
 logger = logging.getLogger(__name__)
