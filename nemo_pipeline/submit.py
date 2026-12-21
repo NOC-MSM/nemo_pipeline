@@ -74,17 +74,17 @@ def submit_slurm_pipeline(
         log_path = f"{slurm_params['log_dir']}/{slurm_params['log_prefix']}.log"
         if args['input_pattern'] is None:
             # Single SLURM job without input pattern argument:
-            np_cmd = f'nemo_pipeline run "{args['config_file']}" --log "{log_path}"'
+            np_cmd = f'nemo_pipeline run "{args["config_file"]}" --log "{log_path}"'
         else:
             # Single SLURM job with input pattern argument:
-            np_cmd = f'nemo_pipeline run "{args['config_file']}" --input-pattern "{args['input_pattern']}" --log "{log_path}"'
+            np_cmd = f'nemo_pipeline run "{args["config_file"]}" --input-pattern "{args["input_pattern"]}" --log "{log_path}"'
 
     elif job_type == 'array':
         if args['input_pattern'] is not None:
             raise ValueError("Use of --input-pattern argument is not compatible with SLURM array jobs. Please remove --input-pattern argument or use job_type = 'single' in the config .toml file.")
         # SLURM array job with input pattern argument defined by SLURM_ARRAY_TASK_ID:
         log_path = f"{slurm_params['log_dir']}/{slurm_params['log_prefix']}_$task_ip.log"
-        np_cmd = f'nemo_pipeline run "{args['config_file']}" --input-pattern "$task_ip" --log "{log_path}"'
+        np_cmd = f'nemo_pipeline run "{args["config_file"]}" --input-pattern "$task_ip" --log "{log_path}"'
 
         # Include check & kill array in the event of job failure:
         if slurm_params['jobs']['kill_on_fail']:

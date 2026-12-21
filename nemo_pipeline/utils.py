@@ -8,9 +8,8 @@ Created By: Ollie Tooth (oliver.tooth@noc.ac.uk)
 
 # -- Import dependencies -- #
 import importlib
-from pathlib import Path
-
 import tomllib
+from pathlib import Path
 
 from nemo_pipeline.validation import AppConfig
 
@@ -77,11 +76,11 @@ def load_diagnostic(
     try:
         module = importlib.import_module(module_name)
     except ImportError as e:
-        raise ImportError(f"Failed to import module '{module_name}': {e}")
+        raise ImportError(f"Failed to import module '{module_name}': {e}") from e
     try:
         func = getattr(module, function_name)()
     except AttributeError as e:
-        raise AttributeError(f"Failed to import function '{function_name}' from module '{module_name}': {e}")
+        raise AttributeError(f"Failed to import function '{function_name}' from module '{module_name}': {e}") from e
 
     # Verify that diagnostic is callable:
     if not callable(func):

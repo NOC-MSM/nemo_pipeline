@@ -43,3 +43,11 @@ packages = ["nemo_pipeline"]
 
 [project.scripts]
 nemo_pipeline = "nemo_pipeline.cli:app"
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+ignore = ["E501"]

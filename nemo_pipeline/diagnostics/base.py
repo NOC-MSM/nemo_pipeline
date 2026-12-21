@@ -211,7 +211,8 @@ class NEMODiagnostic(ABC):
         for var_name, attrs in self.output_cf_attrs.items():
             if var_name not in ds_out:
                 warnings.warn(
-                    f"CF metadata declared for missing output variable: '{var_name}'."
+                    f"CF metadata declared for missing output variable: '{var_name}'.",
+                    stacklevel=2,
                 )
             else:
                 if not keep_attrs:

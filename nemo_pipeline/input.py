@@ -242,7 +242,7 @@ def open_grid_ds(
             else:
                 ds_grid = xr.open_dataset(filepaths[0], decode_times=coder, engine="netcdf4", chunks=chunks)[variables]
         except (KeyError, OSError, RuntimeError, ValueError) as e:
-            raise RuntimeError(f"Failed to open NEMO model grid dataset: {e}")
+            raise RuntimeError(f"Failed to open NEMO model grid dataset: {e}") from e
 
     else:
         try:
@@ -266,7 +266,7 @@ def open_grid_ds(
                                             preprocess=lambda ds: ds[variables]
                                             )
         except (KeyError, OSError, RuntimeError, ValueError) as e:
-            raise RuntimeError(f"Failed to open NEMO model grid dataset: {e}")
+            raise RuntimeError(f"Failed to open NEMO model grid dataset: {e}") from e
 
     return ds_grid
 
@@ -404,7 +404,7 @@ def open_cmorised_datasets(
                 d_nemo[grid] = d_nemo[grid].rename(update_dims)
                 logger.info(f"! Renamed CMORISED dimensions to NEMO standard names in {grid} dataset")
             except ValueError as e:
-                raise RuntimeError(f"Failed to rename dimensions in NEMO model {grid} dataset: {e}")
+                raise RuntimeError(f"Failed to rename dimensions in NEMO model {grid} dataset: {e}") from e
 
             logger.info(f"✔ Completed: Created NEMO model {grid} dataset")
 
