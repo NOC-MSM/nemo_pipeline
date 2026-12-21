@@ -1,48 +1,67 @@
+[build-system]
+requires = ["setuptools>=77.0.3", "setuptools-scm>=8"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "nemo_pipeline"
+dynamic = ["version"]
 description = "NEMO Pipeline is a Python library dedicated to building reproducible data pipelines for calculating offline diagnostics using NEMO ocean general circulation model outputs."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Ollie Tooth", email = "oliver.tooth@noc.ac.uk" }]
+maintainers = [{ name = "Ollie Tooth", email = "oliver.tooth@noc.ac.uk" }]
 keywords = ["NEMO", "oceanography", "modelling", "analysis", "data", "pipelines", "diagnostics"]
 classifiers = [
-  "Operating System :: OS Independent",
+  "Development Status :: 3 - Alpha",
   "Intended Audience :: Science/Research",
-  "Programming Language :: Python",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Topic :: Scientific/Engineering",
 ]
-version = "0.1.0"
-authors = [{email = "oliver.tooth@noc.ac.uk"},{name = "Ollie Tooth"}]
-maintainers = [{name = "Ollie Tooth", email = "oliver.tooth@noc.ac.uk"}]
-license = "Apache-2.0"
-readme = "README.md"
-requires-python = ">=3.11"
 
 dependencies = [
-  "typer",
-  "pydantic",
-  "dask[complete]>=2024.10.0",
+  "cftime",
+  "dask>=2025.7.0",
   "gsw>=3.6.19",
-  "netcdf4",
-  "nemo_cookbook",
-  "numpy>=1.26.4",
-  "xarray[accel]>=2024.10.0",
-  "zarr>=2.18.3",
-  ]
+  "nemo_cookbook>=2026.12.0",
+  "netCDF4>=1.7.0",
+  "numpy>=2.3",
+  "pydantic>=2",
+  "typer",
+  "xarray>=2025.07.1",
+  "zarr>=3.0.7",
+]
 
-[project.urls]
-Repository = "https://github.com/NOC-MSM/nemo_pipeline"
-
-[build-system]
-build-backend = "setuptools.build_meta"
-requires = ["setuptools>=77.0.3", "setuptools-scm>=8"]
-
-[tool.setuptools]
-packages = ["nemo_pipeline"]
+[project.optional-dependencies]
+parallel = ["dask[complete]"]
+tests = ["pytest>=8", "pytest-mock"]
 
 [project.scripts]
 nemo_pipeline = "nemo_pipeline.cli:app"
+
+[project.urls]
+Repository = "https://github.com/NOC-MSM/nemo_pipeline"
+Issues = "https://github.com/NOC-MSM/nemo_pipeline/issues"
+
+[tool.setuptools.packages.find]
+include = ["nemo_pipeline*"]
+
+[tool.setuptools_scm]
+
+[tool.pytest.ini_options]
+minversion = "8"
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
+markers = [
+  "data: needs NEMO Cookbook example data (downloaded and cached by pooch)",
+]
 
 [tool.ruff]
 line-length = 88
